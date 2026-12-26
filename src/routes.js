@@ -77,6 +77,19 @@ async function savePhones(t, id, phones) {
   for (const p of phones) await t.run('INSERT INTO employee_phone (employee_id, phone_number) VALUES (?, ?)', [id, p]);
 }
 
+// ---------- departments and projects ----------
+const readDepartment = (body) => [
+  text(body, 'department_name', { max: 80 }),
+  text(body, 'location', { max: 80 }),
+];
+
+function readProject(body) {
+  const start = date(body, 'start_date');
+  const end = date(body, 'end_date', { required: false });
+  if (end && end < start) throw new HttpError(400, 'End date is before start date');
+  return [text(body, 'project_name', { max: 100 }), start, end, number(body, 'budget'), number(body, 'department_id', { min: 1 })];
+}
+
 // ---------- payslips ----------
 const PAYROLL_LIST = `
   SELECT p.*, e.first_name, e.last_name, e.designation, d.department_name
@@ -210,8 +223,13 @@ export const routes = [
        FROM department d LEFT JOIN employee e ON e.department_id = d.department_id AND e.status = 'Active'
       GROUP BY d.department_id, d.department_name, d.location ORDER BY d.department_name`)],
   ['POST', '/api/departments', 'admin', async ({ db, body }) => {
-    await db.run('INSERT INTO department (department_name, location) VALUES (?, ?)',
-      [text(body, 'department_name', { max: 80 }), text(body, 'location', { max: 80 })]);
+    await db.run('INSERT INTO department (department_name, location) VALUES (?, ?)', readDepartment(body));
+    return { ok: true };
+  }],
+  ['PUT', '/api/departments/:id', 'admin', async ({ db, body, params: { id } }) => {
+    const { changes } = await db.run('UPDATE department SET department_name = ?, location = ? WHERE department_id = ?',
+      [...readDepartment(body), id]);
+    if (!changes) throw new HttpError(404, 'Department not found');
     return { ok: true };
   }],
 
@@ -228,11 +246,15 @@ export const routes = [
     });
   }],
   ['POST', '/api/projects', 'admin', async ({ db, body }) => {
-    const start = date(body, 'start_date');
-    const end = date(body, 'end_date', { required: false });
-    if (end && end < start) throw new HttpError(400, 'End date is before start date');
     await db.run('INSERT INTO project (project_name, start_date, end_date, budget, department_id) VALUES (?, ?, ?, ?, ?)',
-      [text(body, 'project_name', { max: 100 }), start, end, number(body, 'budget'), number(body, 'department_id', { min: 1 })]);
+      readProject(body));
+    return { ok: true };
+  }],
+  ['PUT', '/api/projects/:id', 'admin', async ({ db, body, params: { id } }) => {
+    const { changes } = await db.run(
+      'UPDATE project SET project_name = ?, start_date = ?, end_date = ?, budget = ?, department_id = ? WHERE project_id = ?',
+      [...readProject(body), id]);
+    if (!changes) throw new HttpError(404, 'Project not found');
     return { ok: true };
   }],
   ['POST', '/api/projects/:id/members', 'admin', async ({ db, body, params: { id } }) => {

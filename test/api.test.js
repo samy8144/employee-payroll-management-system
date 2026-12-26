@@ -114,3 +114,12 @@ test('projects (M:N) and departments', async () => {
 test('static site is served', async () => {
   for (const path of ['/', '/app.js', '/style.css']) assert.equal((await fetch(base + path)).status, 200);
 });
+
+test('departments and projects can be edited', async () => {
+  assert.equal((await call(admin, 'PUT', '/api/departments/3', { department_name: 'Finance', location: 'Pune' })).status, 200);
+  assert.equal((await call(admin, 'PUT', '/api/departments/999', { department_name: 'X', location: 'Y' })).status, 404);
+  assert.equal((await call(employee, 'PUT', '/api/departments/3', { department_name: 'Finance', location: 'Pune' })).status, 403);
+  const project = { project_name: 'Payroll System', start_date: '2026-02-02', end_date: '2027-01-31', budget: 1600000, department_id: 2 };
+  assert.equal((await call(admin, 'PUT', '/api/projects/1', project)).status, 200);
+  assert.equal((await call(admin, 'PUT', '/api/projects/1', { ...project, end_date: '2025-01-01' })).status, 400);
+});

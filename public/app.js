@@ -206,10 +206,14 @@ const pages = {
     const list = await api('/departments');
     view.innerHTML = html`<header><h1>Departments</h1>${isAdmin() ? html`<button data-add>+ Add department</button>` : ''}</header>
       <div class="cards">${list.map((d) => html`<section class="card"><h3>${d.department_name}</h3>
-        <p class="muted">📍 ${d.location}</p><p><b class="big">${d.headcount}</b> employees</p></section>`)}</div>`;
-    $('[data-add]', view)?.addEventListener('click', () => openForm('Add department',
-      [{ name: 'department_name', label: 'Name' }, { name: 'location', label: 'Location' }],
-      (body) => api('/departments', 'POST', body)));
+        <p class="muted">📍 ${d.location}</p><p><b class="big">${d.headcount}</b> employees</p>
+        ${isAdmin() ? html`<button class="ghost" data-edit="${d.department_id}">Edit</button>` : ''}</section>`)}</div>`;
+    const form = (d) => openForm(d ? `Edit ${d.department_name}` : 'Add department', [
+      { name: 'department_name', label: 'Name', value: d?.department_name },
+      { name: 'location', label: 'Location', value: d?.location }],
+    (body) => api(d ? `/departments/${d.department_id}` : '/departments', d ? 'PUT' : 'POST', body));
+    $('[data-add]', view)?.addEventListener('click', () => form());
+    view.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => form(list.find((d) => d.department_id === Number(b.dataset.edit)))));
   },
 
   async projects(view) {
@@ -220,13 +224,18 @@ const pages = {
         ${isAdmin() ? html`<p>Budget <b>${money(p.budget)}</b></p>` : ''}
         <div class="chips">${p.members.map((m) => html`<span class="chip">${fullName(m)}
           ${isAdmin() ? html`<button data-remove="${p.project_id}/members/${m.employee_id}" aria-label="Remove ${fullName(m)}">×</button>` : ''}</span>`)}</div>
-        ${isAdmin() ? html`<button class="ghost" data-assign="${p.project_id}">Assign employee</button>` : ''}</section>`)}</div>`;
+        ${isAdmin() ? html`<button class="ghost" data-assign="${p.project_id}">Assign employee</button>
+          <button class="ghost" data-edit="${p.project_id}">Edit</button>` : ''}</section>`)}</div>`;
 
-    $('[data-add]', view)?.addEventListener('click', () => openForm('Add project', [
-      { name: 'project_name', label: 'Project name' },
-      { name: 'department_id', label: 'Department', options: departments.map((d) => [d.department_id, d.department_name]) },
-      { name: 'start_date', label: 'Start date', type: 'date' }, { name: 'end_date', label: 'End date', type: 'date', required: false },
-      { name: 'budget', label: 'Budget (₹)', type: 'number' }], (body) => api('/projects', 'POST', body)));
+    const form = (p) => openForm(p ? `Edit ${p.project_name}` : 'Add project', [
+      { name: 'project_name', label: 'Project name', value: p?.project_name },
+      { name: 'department_id', label: 'Department', value: p?.department_id, options: departments.map((d) => [d.department_id, d.department_name]) },
+      { name: 'start_date', label: 'Start date', type: 'date', value: p?.start_date },
+      { name: 'end_date', label: 'End date', type: 'date', value: p?.end_date, required: false },
+      { name: 'budget', label: 'Budget (₹)', type: 'number', value: p?.budget }],
+    (body) => api(p ? `/projects/${p.project_id}` : '/projects', p ? 'PUT' : 'POST', body));
+    $('[data-add]', view)?.addEventListener('click', () => form());
+    view.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => form(list.find((p) => p.project_id === Number(b.dataset.edit)))));
     view.querySelectorAll('[data-assign]').forEach((b) => (b.onclick = () => {
       const project = list.find((p) => p.project_id === Number(b.dataset.assign));
       const taken = new Set(project.members.map((m) => m.employee_id));
